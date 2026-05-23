@@ -1,0 +1,48 @@
+name: iGPSPORT to Intervals.icu Sync
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install requests>=2.25.0
+
+      - name: Restore Sync Cache
+        uses: actions/cache/restore@v3
+        with:
+          path: .igp_to_intervals_cache.json
+          key: igp-cache-${{ github.run_id }}
+          restore-keys: |
+            igp-cache-
+
+      - name: Run Sync Script
+        env:
+          IGPSPORT_USERNAME: ${{ secrets.IGPSPORT_USERNAME }}
+          IGPSPORT_PASSWORD: ${{ secrets.IGPSPORT_PASSWORD }}
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+        run: |
+          python igp_to_intervals.py
+
+      - name: Save Sync Cache
+        uses: actions/cache/save@v3
+        if: always()
+        with:
+          path: .igp_to_intervals_cache.json
+          key: igp-cache-${{ github.run_id }}
