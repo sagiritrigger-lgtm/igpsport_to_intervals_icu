@@ -46,3 +46,17 @@ jobs:
         with:
           path: .igp_to_intervals_cache.json
           key: igp-cache-${{ github.run_id }}
+
+  keepalive:
+    name: Keepalive Workflow
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Keep Workflow Alive
+        uses: gautamkrishnar/keepalive-workflow@v2
