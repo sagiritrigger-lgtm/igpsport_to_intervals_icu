@@ -46,17 +46,21 @@ jobs:
         with:
           path: .igp_to_intervals_cache.json
           key: igp-cache-${{ github.run_id }}
-
   keepalive:
     name: Keepalive Workflow
     runs-on: ubuntu-latest
     permissions:
       actions: write
-      contents: read
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
       - name: Keep Workflow Alive
-        uses: gautamkrishnar/keepalive-workflow@v2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WORKFLOW_FILE=$(basename "${GITHUB_WORKFLOW_REF%%@*}")
+          echo "Keeping alive: $WORKFLOW_FILE"
+          curl -sf -X PUT \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "${GITHUB_API_URL:-https://api.github.com}/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/enable"
+          echo "workflow enabled (or already enabled)"
