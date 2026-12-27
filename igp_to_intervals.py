@@ -62,7 +62,7 @@ class IGPToIntervalsSync:
     def __init__(self) -> None:
         self.igp_user = os.getenv("IGPSPORT_USERNAME", "").strip()
         self.igp_pass = os.getenv("IGPSPORT_PASSWORD", "")
-        self.intervals_id = os.getenv("INTERVALS_ATHLETE_ID", "").strip() or "0"
+        self.intervals_id = (os.getenv("INTERVALS_ATHLETE_ID", "").strip() or "0").lstrip("i")
         self.intervals_key = os.getenv("INTERVALS_API_KEY", "").strip()
         self.since_days = int(os.getenv("SINCE_DAYS", "60") or "60")
         self.max_pages = int(os.getenv("MAX_PAGES", "10") or "10")
@@ -199,7 +199,10 @@ class IGPToIntervalsSync:
         if r.status_code == 409:
             print("  已存在（409），跳过")
             return True
-        print(f"  上传失败 HTTP {r.status_code}: {r.text[:300]}")
+        if r.status_code == 401:
+            print(f"  上传失败 HTTP 401（API Key 无效或 athlete id 不匹配）: {r.text[:200]}")
+        else:
+            print(f"  上传失败 HTTP {r.status_code}: {r.text[:300]}")
         return False
 
     # ------------------------------------------------------------ 主流程
