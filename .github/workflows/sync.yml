@@ -2,65 +2,51 @@ name: iGPSPORT to Intervals.icu Sync
 
 on:
   schedule:
-    - cron: '0 */4 * * *'
-  workflow_dispatch:
+    - cron: "0 */4 * * *"   # 每 4 小时
+  workflow_dispatch:         # 支持手动点击运行
+
+permissions:
+  contents: read
+  actions: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v3
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
-          cache: 'pip'
+          python-version: "3.11"
 
-      - name: Install Dependencies
-        run: |
-          pip install requests>=2.25.0
+      - name: Install dependencies
+        run: pip install requests
 
-      - name: Restore Sync Cache
-        uses: actions/cache/restore@v3
+      - name: Restore sync cache
+        uses: actions/cache/restore@v4
         with:
           path: .igp_to_intervals_cache.json
           key: igp-cache-${{ github.run_id }}
           restore-keys: |
             igp-cache-
 
-      - name: Run Sync Script
+      - name: Run sync
         env:
           IGPSPORT_USERNAME: ${{ secrets.IGPSPORT_USERNAME }}
           IGPSPORT_PASSWORD: ${{ secrets.IGPSPORT_PASSWORD }}
           INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
           INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
-        run: |
-          python igp_to_intervals.py
+          # 可选：如 OAuth 密码登录被风控，可改为配 IGPSPORT_TOKEN（网页端/本地客户端拿到的 access_token）
+          IGPSPORT_TOKEN: ${{ secrets.IGPSPORT_TOKEN }}
+          SINCE_DAYS: "60"
+          MAX_PAGES: "10"
+        run: python igp_to_intervals.py
 
-      - name: Save Sync Cache
-        uses: actions/cache/save@v3
+      - name: Save sync cache
         if: always()
+        uses: actions/cache/save@v4
         with:
           path: .igp_to_intervals_cache.json
           key: igp-cache-${{ github.run_id }}
-  keepalive:
-    name: Keepalive Workflow
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-
-    steps:
-      - name: Keep Workflow Alive
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          WORKFLOW_FILE=$(basename "${GITHUB_WORKFLOW_REF%%@*}")
-          echo "Keeping alive: $WORKFLOW_FILE"
-          curl -sf -X PUT \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            -H "Accept: application/vnd.github+json" \
-            "${GITHUB_API_URL:-https://api.github.com}/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/enable"
-          echo "workflow enabled (or already enabled)"
