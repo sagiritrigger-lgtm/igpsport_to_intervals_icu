@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -63,7 +64,7 @@ class IGPToIntervalsSync:
         self.igp_user = os.getenv("IGPSPORT_USERNAME", "").strip()
         self.igp_pass = os.getenv("IGPSPORT_PASSWORD", "")
         self.intervals_id = (os.getenv("INTERVALS_ATHLETE_ID", "").strip() or "0").lstrip("i")
-        self.intervals_key = os.getenv("INTERVALS_API_KEY", "").strip()
+        self.intervals_key = (os.getenv("INTERVALS_API_KEY", "") or os.getenv("INTERVALS_KEY", "")).strip()
         self.since_days = int(os.getenv("SINCE_DAYS", "60") or "60")
         self.max_pages = int(os.getenv("MAX_PAGES", "10") or "10")
         self.dry_run = os.getenv("DRY_RUN", "") not in ("", "0", "false", "False")
@@ -183,6 +184,7 @@ class IGPToIntervalsSync:
             params["name"] = title
         r = requests.post(
             url,
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"},
             auth=("API_KEY", self.intervals_key),
             params=params,
             files={"file": (f"igpsport_{ride_id}.fit", fit, "application/octet-stream")},
@@ -196,6 +198,12 @@ class IGPToIntervalsSync:
                 pass
             print(f"  上传成功 -> Intervals id={body.get('id', '?')}")
             return True
+        if r.status_code == 429:
+            print("  触发限流（429），5 秒后重试一次")
+            time.sleep(5)
+            r = requests.post(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"}, auth=("API_KEY", self.intervals_key), params=params, files={"file": (f"igpsport_{ride_id}.fit", fit, "application/octet-stream")}, timeout=120)
+            if r.status_code in (200, 201):
+                return True
         if r.status_code == 409:
             print("  已存在（409），跳过")
             return True
